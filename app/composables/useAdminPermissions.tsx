@@ -120,7 +120,8 @@ export const ROUTE_PERMISSIONS: Record<string, AdminPermission[]> = {
   '/dashboard/agent-management': ['agents:read', 'agents:review', 'agents:sessions:revoke', 'agents:onboarding-access:manage', 'agents:analytics:read'],
   '/dashboard/agent-security': ['agents:sessions:revoke', 'agents:read', 'agents:review'],
   '/dashboard/loan-requests': ['loan-requests:read', 'client-loans:read'],
-  '/dashboard/client-loans': ['client-loans:read'],
+  // Opened from the Loan Requests menu, which shows for either permission.
+  '/dashboard/client-loans': ['client-loans:read', 'loan-requests:read'],
   '/dashboard/wallets': ['wallets:read'],
   '/dashboard/devices': ['devices:read', 'devices:manage'],
   '/dashboard/clients': ['clients:review', 'clients:onboard', 'clients:analytics:read', 'ippis:upload'],
@@ -241,6 +242,7 @@ export const useAdminPermissions = () => {
       pathname === '/dashboard/settings' ||
       pathname === '/dashboard/me' ||
       pathname.startsWith('/dashboard/notifications') ||
+      pathname === '/dashboard/exceptions' || // only redirects to /dashboard
       pathname.startsWith('/dashboard/approvals')
     ) {
       return true;

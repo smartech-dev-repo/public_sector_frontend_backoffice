@@ -78,6 +78,28 @@ export function setAuthToken(data: any) {
   }
 }
 
+/** An error shaped like axios's, so callers read `err.response.data.message` as usual. */
+function signInError(message: string, status = 502) {
+  return Object.assign(new Error(message), { response: { status, data: { statusCode: status, message } } });
+}
+
+/** A sign-in answer is either a two-factor challenge or an access token; anything else is a failure. */
+function assertSignedIn(data: any, allowChallenge: boolean) {
+  if (allowChallenge && data?.twoFactorRequired) return;
+  if (typeof data?.accessToken !== 'string' || !data.accessToken) {
+    throw signInError(data?.message || 'Sign-in failed. Please try again.', data?.statusCode || 502);
+  }
+}
+
+/** The message to show for a failed sign-in, including when the server can't be reached or rate-limits. */
+export function signInErrorMessage(err: any, fallback: string): string {
+  if (!err?.response) return "Couldn't reach the sign-in service. Check your connection and try again.";
+  if (err.response.status === 429) return 'Too many sign-in attempts. Wait 15 minutes, then try again.';
+  const message = err.response.data?.message;
+  if (Array.isArray(message)) return message.join(', ');
+  return typeof message === 'string' && message ? message : fallback;
+}
+
 export const useAuth = () => {
   const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -94,6 +116,7 @@ export const useAuth = () => {
     localStorage.setItem('public_sector_user_email', payload.email);
    }
    const response = await auth_api.adminLogin(payload);
+   assertSignedIn(response?.data, true);
    if (response.data?.twoFactorRequired) {
     if (typeof window !== 'undefined') {
      localStorage.setItem('admin_2fa_enabled', 'true');
@@ -120,6 +143,7 @@ export const useAuth = () => {
   setError(null);
   try {
    const response = await auth_api.acceptInvite(payload);
+   if (!response?.data?.accepted) throw signInError(response?.data?.message || 'Could not activate the account. Please try again.');
    clearAuthStorage();
    setIsAuthenticated(false);
    return response.data;
@@ -175,6 +199,7 @@ export const useAuth = () => {
   setError(null);
   try {
    const response = await auth_api.loginVerify2fa(payload);
+   assertSignedIn(response?.data, false);
    setToken(response.data);
    setUser(response.data);
    setIsAuthenticated(true);
