@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Modal from '@/app/components/ui/Modal';
@@ -13,7 +13,11 @@ import { useTheme } from 'next-themes';
 import NotificationBell from '@/app/components/ui/NotificationBell';
 import { announceNotificationsChanged, useNotificationSummary } from '@/app/composables/modules/useNotificationSummary';
 import { useAdminPermissions } from '@/app/composables/useAdminPermissions';
-import { useAuth } from '@/app/composables/core/useAuth';
+import { useAuth, clearAuthStorage } from '@/app/composables/core/useAuth';
+import { refreshSession } from '@/app/api_factory/axios.config';
+import { getAccessToken } from '@/app/api_factory/tokenStore';
+import { Skeleton } from '@/app/components/ui/Skeleton';
+import DashboardLoading from './loading';
 import TableScrollEdges from '@/app/components/ui/TableScrollEdges';
 import LazyImage from '@/app/components/ui/LazyImage';
 import { 
@@ -40,14 +44,91 @@ import {
  Wallet
 } from 'lucide-react';
 
-export default function CreditRiskLayout({ children }: { children: React.ReactNode }) {
+type SessionState = 'checking' | 'signed-in' | 'unreachable';
+
+/**
+ * Nothing under /dashboard renders until this browser holds a live session: an access token in
+ * memory, or one just obtained from the httpOnly refresh cookie. Without one the admin is sent
+ * to sign in, and comes back to the page they asked for. The API still checks every request;
+ * this keeps the screens themselves from showing to someone who isn't signed in.
+ */
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+ const router = useRouter();
+ const [state, setState] = useState<SessionState>('checking');
+
+ const checkSession = useCallback(async () => {
+  setState('checking');
+  let token: string | null = getAccessToken();
+  if (!token) {
+   try {
+    token = await refreshSession();
+   } catch {
+    // The server couldn't be reached; the session may still be fine, so offer a retry.
+    setState('unreachable');
+    return;
+   }
+  }
+  if (token) {
+   setState('signed-in');
+   return;
+  }
+  clearAuthStorage();
+  const here = `${window.location.pathname}${window.location.search}`;
+  router.replace(`/login?next=${encodeURIComponent(here)}`);
+ }, [router]);
+
+ useEffect(() => {
+  checkSession();
+ }, [checkSession]);
+
+ if (state === 'signed-in') return <DashboardShell>{children}</DashboardShell>;
+ return <SessionCheck unreachable={state === 'unreachable'} onRetry={checkSession} />;
+}
+
+/** Shaped like the dashboard shell (sidebar, header, page), so nothing jumps when it opens. */
+function SessionCheck({ unreachable, onRetry }: { unreachable: boolean; onRetry: () => void }) {
+ if (unreachable) {
+  return (
+   <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div role="alert" className="max-w-sm w-full bg-card border border-border rounded-2xl p-6 text-center">
+     <h1 className="text-lg font-semibold text-foreground">Can&apos;t reach the server</h1>
+     <p className="text-sm text-muted-foreground mt-2">Check your connection, then try again.</p>
+     <button onClick={onRetry} className="mt-5 px-5 py-2.5 bg-[#018752] hover:bg-[#018752]/90 text-white rounded-xl text-sm font-medium transition-colors">
+      Try again
+     </button>
+    </div>
+   </div>
+  );
+ }
+ return (
+  <div role="status" aria-busy="true" aria-live="polite" className="h-screen overflow-hidden bg-background flex">
+   <span className="sr-only">Checking your session</span>
+   <div aria-hidden className="hidden md:flex w-[275px] shrink-0 flex-col gap-3 border-r border-border bg-card px-4 pt-8">
+    <Skeleton className="h-7 w-32 mx-auto mb-6" />
+    {Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-9 w-full rounded-xl" />)}
+   </div>
+   <div aria-hidden className="flex-1 flex flex-col min-w-0">
+    <div className="h-16 border-b border-border bg-card flex items-center justify-between px-6">
+     <Skeleton className="h-6 w-48" />
+     <Skeleton className="h-9 w-9 rounded-full" />
+    </div>
+    <div className="flex-1 py-6 container mx-auto">
+     <DashboardLoading />
+    </div>
+   </div>
+  </div>
+ );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
  const pathname = usePathname();
  const router = useRouter();
  const { logout } = useAuth();
  const { theme, setTheme, resolvedTheme } = useTheme();
- const [mounted, setMounted] = useState(false);
- const { profile, fetchProfile } = useProfile();
- const { hasPermission, hasAnyPermission, canAccessRoute, isSuperAdmin } = useAdminPermissions();
+ const { profile, fetchProfile, error: profileError } = useProfile();
+ const { permissions, hasAnyPermission, canAccessRoute, isSuperAdmin } = useAdminPermissions();
+ // Permissions come from the access token at once, or from the profile; until either is known, don't judge the route.
+ const permissionsKnown = isSuperAdmin || permissions.length > 0 || !!profile || !!profileError;
 
  useEffect(() => {
   fetchProfile();
@@ -95,10 +176,6 @@ export default function CreditRiskLayout({ children }: { children: React.ReactNo
  const [isThemeDropdownOpen, setIsThemeDropdownOpen] = useState(false);
  const profileDropdownRef = useRef<HTMLDivElement>(null);
  const themeDropdownRef = useRef<HTMLDivElement>(null);
-
- useEffect(() => {
-  setMounted(true);
- }, []);
 
  useEffect(() => {
   const closeDropdowns = (e: MouseEvent) => {
@@ -300,7 +377,7 @@ export default function CreditRiskLayout({ children }: { children: React.ReactNo
  // Hidden items drop out first, so a section with nothing to show loses its heading too.
  const navSections = useMemo(() => {
   const sections: { title?: string; items: typeof navItems }[] = [];
-  navItems.filter((item) => !mounted || item.visible).forEach((item) => {
+  navItems.filter((item) => item.visible).forEach((item) => {
    const current = sections[sections.length - 1];
    if (current && current.title === item.section) {
     current.items.push(item);
@@ -309,7 +386,7 @@ export default function CreditRiskLayout({ children }: { children: React.ReactNo
    }
   });
   return sections;
- }, [navItems, mounted]);
+ }, [navItems]);
 
  return (
   // relative: the shell is the containing block, so nothing absolute can widen the page past the screen.
@@ -525,30 +602,28 @@ export default function CreditRiskLayout({ children }: { children: React.ReactNo
 
     <main className="flex-1 py-6 overflow-y-auto overflow-x-hidden">
      <div className="container mx-auto">
-      {/* Route-level permission barrier commented out: permissions are controlled via sidebar navigation */}
-      {/* {!canAccessRoute(pathname) ? (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8 bg-card rounded-2xl border border-border shadow-sm max-w-lg mx-auto mt-8">
+      {/* Pages a role can't use stay closed even when opened by URL; the API refuses their data as well. */}
+      {!permissionsKnown ? (
+        <DashboardLoading />
+      ) : !canAccessRoute(pathname) ? (
+        <div role="alert" className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8 bg-card rounded-2xl border border-border shadow-sm max-w-lg mx-auto mt-8">
           <div className="w-16 h-16 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4 border border-amber-200 dark:border-amber-800">
             <ShieldAlert className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-bold text-foreground">Access Restricted</h2>
           <p className="text-sm text-muted-foreground mt-2">
-            Your current role <span className="font-semibold text-foreground">({displayRole})</span> does not have the required permissions to view this section.
+            Your role <span className="font-semibold text-foreground">({displayRole})</span> doesn&apos;t include access to this section.
           </p>
-          <button 
-            onClick={() => {
-              const firstAllowed = navItems.find(i => i.visible);
-              router.push(firstAllowed ? firstAllowed.href : '/dashboard');
-            }}
+          <button
+            onClick={() => router.push('/dashboard')}
             className="mt-6 px-5 py-2.5 bg-[#018752] hover:bg-[#018752]/90 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
           >
-            Go to Authorized Section
+            Go to Dashboard
           </button>
         </div>
       ) : (
         children
-      )} */}
-      {children}
+      )}
       <TableScrollEdges />
      </div>
     </main>

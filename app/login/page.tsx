@@ -3,10 +3,17 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useAuth, clearAuthStorage } from '@/app/composables/core/useAuth';
+import { useAuth, clearAuthStorage, signInErrorMessage } from '@/app/composables/core/useAuth';
 import AuthInput from '@/app/components/Auth/Input';
 import OtpInput from '@/app/components/ui/OtpInput';
 import { Mail, ShieldCheck, ArrowLeft, KeyRound } from 'lucide-react';
+
+/** Where to go after signing in: the dashboard page the admin was sent away from, never another site. */
+function afterSignIn(): string {
+ if (typeof window === 'undefined') return '/dashboard';
+ const next = new URLSearchParams(window.location.search).get('next') || '';
+ return /^\/dashboard(?:[/?#]|$)/.test(next) && !/[\\]|\/\//.test(next) ? next : '/dashboard';
+}
 
 export default function LoginPage() {
  const router = useRouter();
@@ -39,7 +46,7 @@ export default function LoginPage() {
     setPendingToken(data.pendingToken || '');
     setShow2fa(true);
    } else {
-    router.push('/dashboard');
+    router.replace(afterSignIn());
    }
   } catch (err: any) {
    if (err?.response?.data?.twoFactorRequired || err?.response?.data?.message?.toLowerCase().includes('two-factor')) {
@@ -48,7 +55,7 @@ export default function LoginPage() {
     setPendingToken(data.pendingToken || '');
     setShow2fa(true);
    } else {
-    setVerifyError(err?.response?.data?.message || 'Invalid email or password. Please try again.');
+    setVerifyError(signInErrorMessage(err, 'Invalid email or password. Please try again.'));
    }
   }
  };
@@ -61,9 +68,9 @@ export default function LoginPage() {
    if (typeof window !== 'undefined') {
     localStorage.setItem('admin_2fa_enabled', 'true');
    }
-   router.push('/dashboard');
+   router.replace(afterSignIn());
   } catch (err: any) {
-   setVerifyError(err?.response?.data?.message || 'Invalid verification code. Please try again.');
+   setVerifyError(signInErrorMessage(err, 'Invalid verification code. Please try again.'));
   }
  };
 
@@ -92,6 +99,11 @@ export default function LoginPage() {
 
      {!show2fa ? (
       <form className="space-y-4 text-left" onSubmit={handleLogin}>
+       {verifyError && (
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 dark:bg-rose-950/30 dark:border-rose-900/50 dark:text-rose-400">
+         {verifyError}
+        </div>
+       )}
        <AuthInput
         value={email}
         onChange={(e) => setEmail(e.target.value)}

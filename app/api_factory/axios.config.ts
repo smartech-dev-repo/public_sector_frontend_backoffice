@@ -156,6 +156,9 @@ instanceArray.forEach((instance) => {
  return response;
  },
  async (err: any) => {
+ // Sign-in, 2FA, invite and sign-out calls must fail loudly: resolving them would let a wrong
+ // password look like success. Their pages show their own messages, so no toast either.
+ if (instance === SESSION_ENDPOINT) return Promise.reject(err);
  // Check for timeout or network connection error
  if (err.code === 'ECONNABORTED' || err.message?.includes('timeout') || err.message?.includes('Network Error') || typeof err.response === "undefined") {
  // try {
