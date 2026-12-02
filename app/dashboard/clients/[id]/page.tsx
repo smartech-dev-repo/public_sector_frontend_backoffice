@@ -51,6 +51,7 @@ const FACE_MATCH_PROBLEMS: Record<string, string> = {
  BELOW_MINIMUM: 'Below the minimum score',
  NO_FACE: 'No face found in the ID photo',
  UNREADABLE_IMAGE: 'ID photo missing or unreadable',
+ NOT_PROVIDED: 'No ID photo from the identity provider',
 };
 
 export default function ClientWalletPage() {
@@ -672,6 +673,10 @@ export default function ClientWalletPage() {
             {client.onboarding?.faceMatchBvnScore != null ? `${Math.round(client.onboarding.faceMatchBvnScore * 100)}%` : '—'}
            </span>
            {faceMatchProblems.bvn && <span className="text-[11px] text-rose-700 dark:text-rose-400 block mt-1">{FACE_MATCH_PROBLEMS[faceMatchProblems.bvn] ?? faceMatchProblems.bvn}</span>}
+           {/* Some identity providers (Adhere) give no BVN photo; the NIN photo then decides alone. */}
+           {!faceMatchProblems.bvn && client.onboarding?.faceMatchPassed != null && !client.onboarding?.bvnSelfie && (
+            <span className="text-[11px] text-muted-foreground block mt-1">Not compared: the identity provider gave no BVN photo. Matched on the NIN photo.</span>
+           )}
           </div>
           <div>
            <span className="text-xs text-muted-foreground block mb-0.5">NIN Match Score</span>
