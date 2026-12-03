@@ -40,6 +40,7 @@ const ACTION_LABELS: Record<string, string> = {
  'management-fee.deleted': 'Management fee deleted',
  'access.denied': 'Access denied',
  'upload.rejected': 'File upload refused',
+ 'identity.provider_failed': 'BVN/NIN lookup provider failed',
  'sector.created': 'Sector added',
  'sector.updated': 'Sector renamed',
  'sector.deleted': 'Sector removed',
