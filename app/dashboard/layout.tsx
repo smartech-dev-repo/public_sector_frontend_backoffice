@@ -266,7 +266,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
    icon: ClipboardCheck,
    match: (p: string) => p.startsWith('/dashboard/approvals'),
    // Anyone can be assigned a request, so a waiting item shows this whatever their role.
-   visible: hasAnyPermission(['approvals:loans', 'approvals:agents', 'approvals:wallets', 'loan-requests:manage', 'agents:review', 'wallets:manage']) || notificationSummary.pendingApprovals + notificationSummary.myPendingRequests > 0,
+   visible: hasAnyPermission(['approvals:loans', 'approvals:agents', 'approvals:wallets', 'approvals:client-pins', 'loan-requests:manage', 'agents:review', 'wallets:manage', 'client-pins:manage']) || notificationSummary.pendingApprovals + notificationSummary.myPendingRequests > 0,
   },
   {
    href: '/dashboard/loan-requests',
@@ -370,7 +370,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
    section: 'Administration',
    icon: SlidersHorizontal,
    match: (p: string) => p.startsWith('/dashboard/configuration') || p.startsWith('/dashboard/management-fees'),
-   visible: hasAnyPermission(['management-fees:manage', 'loan-settings:manage', 'face-match:manage', 'alerts:manage', 'sectors:manage']),
+   visible: hasAnyPermission(['management-fees:manage', 'loan-settings:manage', 'face-match:manage', 'client-pins:read', 'alerts:manage', 'sectors:manage']),
   },
  ], [hasAnyPermission, notificationSummary.pendingApprovals, notificationSummary.myPendingRequests]);
 
