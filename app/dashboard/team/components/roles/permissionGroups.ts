@@ -23,6 +23,8 @@ const GROUPS: { name: string; labels: Record<string, string> }[] = [
    'clients:review': 'Review flagged clients',
    'clients:onboard': 'Onboard clients',
    'face-match:manage': 'Manage face matching at onboarding',
+   'client-pins:read': 'Search IPPIS clients and see login PINs',
+   'client-pins:manage': 'Request, change and disable client login PINs',
    'clients:sessions:revoke': 'Force client logout',
    'clients:analytics:read': 'View client analytics',
   },
@@ -85,6 +87,7 @@ const GROUPS: { name: string; labels: Record<string, string> }[] = [
    'approvals:loans': 'Decide loan approvals',
    'approvals:agents': 'Decide agent approvals',
    'approvals:wallets': 'Decide wallet changes',
+   'approvals:client-pins': 'Decide client login PINs',
   },
  },
  {

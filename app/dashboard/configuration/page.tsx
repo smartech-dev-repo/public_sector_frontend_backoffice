@@ -15,9 +15,11 @@ import ManagementFeesTab from './components/ManagementFeesTab';
 import SecurityAlertsTab from './components/SecurityAlertsTab';
 import SectorsTab from './components/SectorsTab';
 import FaceMatchTab from './components/FaceMatchTab';
+import ClientPinLoginTab from './components/ClientPinLoginTab';
+import { clientLoginPins_api } from '@/app/api_factory/modules/clientLoginPins';
 import { sectors_api } from '@/app/api_factory/modules/sectors';
 
-type TabId = 'sectors' | 'loan-settings' | 'loan-eligibility' | 'fees' | 'face-match' | 'alerts';
+type TabId = 'sectors' | 'loan-settings' | 'loan-eligibility' | 'fees' | 'face-match' | 'client-pin' | 'alerts';
 
 function ConfigurationTabs() {
  const { isSuperAdmin, hasPermission } = useAdminPermissions();
@@ -27,6 +29,7 @@ function ConfigurationTabs() {
  const totals = useListTotals({
   sectors: isSuperAdmin || hasPermission('sectors:manage') ? () => sectors_api.list() : null,
   fees: isSuperAdmin || hasPermission('management-fees:manage') ? () => management_fees_api.list({ limit: 1 }) : null,
+  'client-pin': isSuperAdmin || hasPermission('client-pins:read') ? () => clientLoginPins_api.list({ limit: 1 }) : null,
   alerts: isSuperAdmin || hasPermission('alerts:manage') ? () => alertRecipients_api.list() : null,
  });
 
@@ -36,6 +39,7 @@ function ConfigurationTabs() {
   ...(isSuperAdmin || hasPermission('loan-settings:manage') ? [{ id: 'loan-eligibility' as const, label: 'Loan Eligibility' }] : []),
   ...(isSuperAdmin || hasPermission('management-fees:manage') ? [{ id: 'fees' as const, label: 'Management Fees' }] : []),
   ...(isSuperAdmin || hasPermission('face-match:manage') ? [{ id: 'face-match' as const, label: 'Face Match' }] : []),
+  ...(isSuperAdmin || hasPermission('client-pins:read') ? [{ id: 'client-pin' as const, label: 'Client PIN login' }] : []),
   ...(isSuperAdmin || hasPermission('alerts:manage') ? [{ id: 'alerts' as const, label: 'Security Alerts' }] : []),
  ];
 
@@ -73,6 +77,7 @@ function ConfigurationTabs() {
     {activeTab === 'sectors' && <SectorsTab />}
     {activeTab === 'fees' && <ManagementFeesTab />}
     {activeTab === 'face-match' && <FaceMatchTab />}
+    {activeTab === 'client-pin' && <ClientPinLoginTab />}
     {activeTab === 'alerts' && <SecurityAlertsTab />}
    </div>
    </TabTotalScope>
