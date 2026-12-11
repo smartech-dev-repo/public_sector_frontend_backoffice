@@ -1,5 +1,8 @@
 import { GATEWAY_ENDPOINT_WITH_AUTH } from '../axios.config';
 
+/** Longer than the API's 60 s allowance for a BVN/NIN lookup, so the admin gets the API's answer. */
+const IDENTITY_LOOKUP_TIMEOUT_MS = 90_000;
+
 export const clients_api = {
   getClients: (params?: any) => {
     return GATEWAY_ENDPOINT_WITH_AUTH.get('/admin/clients', { params });
@@ -34,7 +37,8 @@ export const clients_api = {
     return GATEWAY_ENDPOINT_WITH_AUTH.post(`/admin/clients/onboarding/ippis-lookup`, payload);
   },
   submitClientIdentity: (id: string, payload: any) => {
-    return GATEWAY_ENDPOINT_WITH_AUTH.post(`/admin/clients/${id}/onboarding/identity`, payload);
+    // Runs the BVN/NIN lookup, which the API allows 60 s (the provider can take ~50 s on a new number).
+    return GATEWAY_ENDPOINT_WITH_AUTH.post(`/admin/clients/${id}/onboarding/identity`, payload, { timeout: IDENTITY_LOOKUP_TIMEOUT_MS });
   },
   uploadClientDocument: (id: string, type: string, payload: any) => {
     return GATEWAY_ENDPOINT_WITH_AUTH.post(`/admin/clients/${id}/onboarding/documents/${type}`, payload, {
